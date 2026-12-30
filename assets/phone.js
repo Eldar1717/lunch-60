@@ -404,7 +404,7 @@
 
   async function init() {
     bindEvents();
-    el.linkBoard.href = new URL('../index.html', location.href).href;
+    el.linkBoard.href = new URL('../index.html?tv=1', location.href).href;
     if (hasCloud) setMode('ok', 'Онлайн'); else { setMode('demo', 'Демо-режим'); el.demoHint.classList.remove('hidden'); el.demoInvite.textContent = DEMO_INVITE; }
     startPolling();
     setInterval(updateLive, 500);
