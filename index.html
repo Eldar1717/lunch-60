@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Обед 60 Онлайн — табло статусов сотрудников: кто работает, кто на обеде или по другой причине. Уход и возврат отмечаются с телефона.">
+<title>Обед 60 Онлайн — табло сотрудников</title>
+<script>
+  // С телефона корень сайта автоматически ведёт в личный кабинет. Для отладки табло на телефоне добавьте ?tv=1.
+  if (location.protocol.indexOf('http') === 0 && !/[?&]tv=1/.test(location.search) && /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent)) {
+    location.replace('phone/index.html');
+  }
+</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="board-page">
+<div class="tv-shell">
+  <header class="tv-top">
+    <div class="brand" aria-label="Обед 60 Онлайн">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="9.5" stroke="#fff9ef" stroke-width="2"/><path d="M14 8.6V14l3.5 2.2" stroke="#fff9ef" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="6.5" r="3" fill="#ee6a3a"/></svg>
+      </span>
+      <span><span class="brand-name">Обед 60</span><span class="brand-sub">Онлайн-табло</span></span>
+    </div>
+    <div class="tv-clock" aria-label="Текущее время и дата">
+      <strong id="tvClock">--:--:--</strong>
+      <span id="tvDate">—</span>
+    </div>
+    <a class="tv-phone" id="tvPhone" href="phone/index.html" target="_blank" rel="noopener" title="Открыть страницу для телефона">
+      <span>Телефон</span><b id="phoneUrl">…</b>
+    </a>
+    <span class="chip is-demo" id="tvMode" role="status" title="Состояние подключения"><i class="dot" aria-hidden="true"></i><span id="tvModeText">Подключение…</span></span>
+  </header>
+
+  <section class="tv-hero" aria-labelledby="tvTitle">
+    <div>
+      <h1 id="tvTitle">Обед — <em>60 минут</em>. Учитываем каждую.</h1>
+      <p>Сотрудник открывает сайт с телефона, входит в личный кабинет и отмечает уход или возврат. Табло обновляется автоматически.</p>
+    </div>
+    <div class="tv-stats" aria-label="Сводка за сегодня">
+      <div class="tv-stat"><strong id="statWorking">0</strong><span>работают</span></div>
+      <div class="tv-stat"><strong id="statLunch">0</strong><span>на обеде</span></div>
+      <div class="tv-stat"><strong id="statOther">0</strong><span>прочее</span></div>
+    </div>
+  </section>
+
+  <main class="tv-board" id="board" aria-label="Статусы сотрудников">
+    <section class="tv-panel" aria-labelledby="workTitle">
+      <header class="tv-panel-head">
+        <div>
+          <p class="kicker">На рабочем месте</p>
+          <h2 id="workTitle">Работают <span class="count-pill count-work" id="countWorking">0</span></h2>
+        </div>
+        <span class="tv-panel-note">Лимит обеда 60 минут в день · сброс в полночь по Москве</span>
+      </header>
+      <div class="tv-list tv-work-list" id="workingList" aria-live="polite">
+        <div class="tv-empty"><h3>Загружаем табло…</h3><p>Получаем список сотрудников.</p></div>
+      </div>
+    </section>
+
+    <section class="tv-panel is-away" aria-labelledby="awayTitle">
+      <header class="tv-panel-head">
+        <div>
+          <p class="kicker">Вне рабочего места</p>
+          <h2 id="awayTitle">Обед и прочее <span class="count-pill count-away" id="countAway">0</span></h2>
+        </div>
+        <span class="tv-panel-note" id="awayCounts">Обед 0 · Прочее 0</span>
+      </header>
+      <div class="tv-list tv-away-list" id="awayList" aria-live="polite">
+        <div class="tv-empty"><h3>Здесь пока пусто</h3><p>Сотрудники на обеде или по другой причине появятся в этой колонке.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast tv-toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span></div>
+<noscript><div style="padding:20px;text-align:center;font-weight:700">Для работы табло нужен включённый JavaScript.</div></noscript>
+
+<script src="config.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/board.js"></script>
+</body>
+</html>
