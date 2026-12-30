@@ -9,8 +9,14 @@
     phone: $('#tvPhone'), phoneUrl: $('#phoneUrl'),
     statWorking: $('#statWorking'), statLunch: $('#statLunch'), statOther: $('#statOther'),
     countWorking: $('#countWorking'), countAway: $('#countAway'), awayCounts: $('#awayCounts'),
-    workingList: $('#workingList'), awayList: $('#awayList'), toast: $('#toast'), toastText: $('#toastText')
+    workingList: $('#workingList'), awayList: $('#awayList'), toast: $('#toast'), toastText: $('#toastText'),
+    gate: $('#boardGate'), gateForm: $('#boardGateForm'), gateInput: $('#boardInvite'), gateError: $('#boardGateError'), gateSubmit: $('#boardGateSubmit')
   };
+
+  const INVITE_KEY = 'lunch60_board_invite';
+  function getInvite() { try { return localStorage.getItem(INVITE_KEY) || ''; } catch (_) { return ''; } }
+  function setInvite(v) { try { if (v) localStorage.setItem(INVITE_KEY, v); else localStorage.removeItem(INVITE_KEY); } catch (_) {} }
+  let invite = getInvite();
 
   const phoneHref = new URL('phone/index.html', location.href).href;
   els.phone.href = phoneHref;
@@ -58,7 +64,7 @@
     if (c && c.pending) return;
     const item = { hash: emp.photo_hash, data: null, pending: true };
     photos.set(emp.id, item);
-    Backend.photo(emp.id).then((data) => {
+    Backend.photo(emp.id, invite).then((data) => {
       const s = safePhoto(data);
       const cur = photos.get(emp.id);
       if (!cur || cur.hash !== emp.photo_hash) return;
@@ -234,20 +240,54 @@
     els.awayList.innerHTML = '<div class="tv-empty"><h3>Нет данных</h3><p>Табло попробует переподключиться автоматически.</p></div>';
   }
 
+  function isInviteError(err) {
+    return /код офиса/i.test(String((err && err.message) || ''));
+  }
+
+  function showGate(message) {
+    snap = null; sig = '';
+    els.workingList.innerHTML = '';
+    els.awayList.innerHTML = '';
+    const wasHidden = els.gate.classList.contains('hidden');
+    els.gate.classList.remove('hidden');
+    if (wasHidden) {
+      els.gateInput.value = '';
+      setTimeout(() => { try { els.gateInput.focus(); } catch (_) {} }, 80);
+    }
+    els.gateError.textContent = message || '';
+    setMode('off', 'Нужен код офиса');
+  }
+
+  function hideGate() { els.gate.classList.add('hidden'); }
+
+  function applySnapshot(data) {
+    if (!data || !Array.isArray(data.employees)) throw new Error('Сервер вернул неожиданный ответ. Проверьте, что SQL-схема применена полностью.');
+    snap = data;
+    const srv = Number(data.server_now_ms);
+    offset = (Number.isFinite(srv) ? srv : Date.now()) - Date.now();
+    failures = 0;
+    hideGate();
+    setMode(hasCloud ? 'ok' : 'demo', hasCloud ? 'Онлайн' : 'Демо-режим');
+    render();
+  }
+
   let refreshing = false;
   async function refresh() {
     if (refreshing) return;
+    if (!invite) {
+      if (els.gate.classList.contains('hidden')) showGate();
+      return;
+    }
     refreshing = true;
     try {
-      const data = await Backend.board();
-      if (!data || !Array.isArray(data.employees)) throw new Error('Сервер вернул неожиданный ответ. Проверьте, что SQL-схема применена полностью.');
-      snap = data;
-      const srv = Number(data.server_now_ms);
-      offset = (Number.isFinite(srv) ? srv : Date.now()) - Date.now();
-      failures = 0;
-      setMode(hasCloud ? 'ok' : 'demo', hasCloud ? 'Онлайн' : 'Демо-режим');
-      render();
+      const data = await Backend.board(invite);
+      applySnapshot(data);
     } catch (err) {
+      if (isInviteError(err)) {
+        setInvite(''); invite = '';
+        showGate('Неверный код офиса. Уточните его у администратора.');
+        return;
+      }
       failures++;
       setMode('off', 'Нет связи');
       if (!snap) showFatal(err);
@@ -255,6 +295,33 @@
     } finally {
       refreshing = false;
     }
+  }
+
+  if (els.gateForm) {
+    els.gateForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = els.gateInput.value.trim();
+      if (!v) { els.gateError.textContent = 'Введите код офиса.'; els.gateInput.focus(); return; }
+      els.gateError.textContent = '';
+      els.gateSubmit.disabled = true;
+      const label = els.gateSubmit.dataset.label || els.gateSubmit.textContent;
+      els.gateSubmit.dataset.label = label;
+      els.gateSubmit.textContent = 'Проверяем…';
+      invite = v;
+      try {
+        const data = await Backend.board(invite);
+        setInvite(v);
+        applySnapshot(data);
+        els.gateInput.value = '';
+      } catch (err) {
+        invite = '';
+        els.gateError.textContent = isInviteError(err) ? 'Неверный код офиса. Уточните его у администратора.' : ((err && err.message) || 'Не удалось проверить код. Попробуйте ещё раз.');
+        try { els.gateInput.focus(); els.gateInput.select(); } catch (_) {}
+      } finally {
+        els.gateSubmit.disabled = false;
+        els.gateSubmit.textContent = label;
+      }
+    });
   }
 
   document.addEventListener('click', (e) => {
@@ -265,7 +332,8 @@
   window.addEventListener('focus', () => refresh());
 
   if (!hasCloud) setMode('demo', 'Демо-режим');
-  refresh();
+  if (invite) { hideGate(); refresh(); }
+  else { showGate(); }
   setInterval(() => { if (snap) updateLive(Date.now() + offset); }, 500);
   setInterval(refresh, Math.max(2000, Number(window.Lunch.cfg.pollMs) || 4000));
   setInterval(() => { photoTick++; if (snap) snap.employees.forEach(ensurePhoto); }, 60000);

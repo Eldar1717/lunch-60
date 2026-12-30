@@ -15,6 +15,22 @@
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body class="board-page">
+<section class="board-gate hidden" id="boardGate" aria-labelledby="boardGateTitle">
+  <div class="board-gate-card">
+    <p class="kicker">Обед 60 Онлайн</p>
+    <h1 id="boardGateTitle">Табло сотрудников</h1>
+    <p>Введите код офиса, чтобы открыть табло. Его знают все сотрудники.</p>
+    <form id="boardGateForm" novalidate>
+      <div class="field">
+        <label for="boardInvite">Код офиса</label>
+        <input id="boardInvite" name="invite" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Уточните у администратора" maxlength="40">
+      </div>
+      <p class="auth-error" id="boardGateError" role="alert"></p>
+      <button type="submit" class="p-btn" id="boardGateSubmit">Открыть табло</button>
+    </form>
+  </div>
+</section>
+
 <div class="tv-shell">
   <header class="tv-top">
     <div class="brand" aria-label="Обед 60 Онлайн">

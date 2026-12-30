@@ -124,8 +124,8 @@
     async startBreak(t, reason) { return rpc('start_my_break', { p_token: t, p_reason: reason || '' }); },
     async endBreak(t) { return rpc('end_my_break', { p_token: t }); },
     async logout(t) { try { await rpc('logout_employee', { p_token: t }); } catch (_) {} return { ok: true }; },
-    async board() { return rpc('board_snapshot', {}); },
-    async photo(id) { return rpc('get_employee_photo', { p_employee_id: id }); }
+    async board(invite) { return rpc('board_snapshot', { p_invite: invite || '' }); },
+    async photo(id, invite) { return rpc('get_employee_photo', { p_employee_id: id, p_invite: invite || '' }); }
   };
 
   /* ---------- демо-режим: то же API, но данные только в localStorage этого браузера ---------- */
@@ -261,7 +261,8 @@
       s.endedAt = Date.now(); demoSave(db); return demoState(db, emp);
     },
     async logout(t) { const db = demoLoad(); if (t && db.tokens[t]) { delete db.tokens[t]; demoSave(db); } return { ok: true }; },
-    async board() {
+    async board(invite) {
+      if (String(invite || '').trim() !== DEMO_INVITE) { const e = new Error('Неверный код офиса. Уточните его у администратора.'); e.code = 'P0001'; throw e; }
       const db = demoLoad(), now = Date.now(), ds = demoDayStart();
       const emps = db.employees.slice().sort((a, b) => (a.lastName + ' ' + a.firstName).localeCompare(b.lastName + ' ' + b.firstName, 'ru')).map((emp) => {
         const st = demoState(db, emp);
@@ -270,7 +271,8 @@
       });
       return { server_now_ms: now, day: demoDayKey(new Date(now)), timezone: 'local', employees: emps };
     },
-    async photo(id) {
+    async photo(id, invite) {
+      if (String(invite || '').trim() !== DEMO_INVITE) { const e = new Error('Неверный код офиса. Уточните его у администратора.'); e.code = 'P0001'; throw e; }
       const db = demoLoad(); const emp = db.employees.find((e) => e.id === id);
       return emp ? emp.photo || null : null;
     }

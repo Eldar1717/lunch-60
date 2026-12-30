@@ -91,6 +91,22 @@ as $$
   select (date_trunc('day', now() at time zone 'Europe/Moscow') at time zone 'Europe/Moscow');
 $$;
 
+create or replace function public._assert_invite(p_invite text)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_invite text;
+begin
+  select value into v_invite from public.app_settings where key = 'invite_code';
+  if v_invite is null or p_invite is null or btrim(p_invite) <> v_invite then
+    raise exception 'Неверный код офиса. Уточните его у администратора.' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
 create or replace function public._assert_not_locked(p_key text)
 returns void
 language plpgsql
@@ -473,8 +489,9 @@ begin
 end;
 $$;
 
--- Публичное TV-табло: только имя, должность, хеш фото, статус и минуты. Без PIN-хешей, логинов и фото в ответе.
-create or replace function public.board_snapshot()
+-- TV-табло: только имя, должность, хеш фото, статус и минуты. Доступно по коду офиса.
+drop function if exists public.board_snapshot();
+create or replace function public.board_snapshot(p_invite text)
 returns jsonb
 language plpgsql
 security definer
@@ -485,6 +502,7 @@ declare
   v_now_ms bigint := floor(extract(epoch from now()) * 1000)::bigint;
   v_emps jsonb;
 begin
+  perform public._assert_invite(p_invite);
   select coalesce(jsonb_agg(item order by sort_last, sort_first), '[]'::jsonb)
     into v_emps
   from (
@@ -531,7 +549,8 @@ begin
 end;
 $$;
 
-create or replace function public.get_employee_photo(p_employee_id uuid)
+drop function if exists public.get_employee_photo(uuid);
+create or replace function public.get_employee_photo(p_employee_id uuid, p_invite text)
 returns text
 language plpgsql
 security definer
@@ -540,6 +559,7 @@ as $$
 declare
   v_photo text;
 begin
+  perform public._assert_invite(p_invite);
   select photo into v_photo from public.employees where id = p_employee_id;
   return v_photo;
 end;
@@ -556,8 +576,8 @@ grant execute on function public.change_my_pin(text, text, text) to anon, authen
 grant execute on function public.start_my_break(text, text) to anon, authenticated;
 grant execute on function public.end_my_break(text) to anon, authenticated;
 grant execute on function public.logout_employee(text) to anon, authenticated;
-grant execute on function public.board_snapshot() to anon, authenticated;
-grant execute on function public.get_employee_photo(uuid) to anon, authenticated;
+grant execute on function public.board_snapshot(text) to anon, authenticated;
+grant execute on function public.get_employee_photo(uuid, text) to anon, authenticated;
 
 -- Необязательно: сделать проект активным сейчас, чтобы Supabase не поставил его на паузу.
-select public.board_snapshot();
+select public.board_snapshot((select value from public.app_settings where key = 'invite_code'));
